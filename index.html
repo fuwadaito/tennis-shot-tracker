@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tennis Shot Log｜1球単位の戦績・ショット分析</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="header-inner">
+    <div class="brand">
+      <span class="brand-mark"></span>
+      <span class="brand-name">TENNIS SHOT LOG</span>
+    </div>
+    <nav class="nav" id="nav">
+      <button class="nav-btn is-active" data-screen="screen-match">試合登録</button>
+      <button class="nav-btn" data-screen="screen-record">ショット記録</button>
+      <button class="nav-btn" data-screen="screen-history">試合結果・履歴</button>
+      <button class="nav-btn" data-screen="screen-analysis">データ分析</button>
+    </nav>
+    <div class="header-status" id="headerStatus">記録中の試合なし</div>
+  </div>
+</header>
+
+<main class="main">
+
+  <!-- ============ 1. 試合登録 ============ -->
+  <section class="screen is-active" id="screen-match">
+    <div class="page-head">
+      <h1 class="page-title">試合登録</h1>
+      <p class="page-lead">試合の条件を登録すると、そのままショット記録画面へ移動します。</p>
+    </div>
+
+    <div class="layout-2col">
+      <div class="card">
+        <h2 class="card-title">新しい試合</h2>
+        <div class="form-grid">
+          <label class="field">
+            <span class="field-label">試合日</span>
+            <input type="date" id="matchDate">
+          </label>
+          <label class="field">
+            <span class="field-label">対戦相手</span>
+            <input type="text" id="matchOpponent" placeholder="例：山田 太郎">
+          </label>
+          <label class="field">
+            <span class="field-label">区分</span>
+            <select id="matchCategory">
+              <option value="大会">大会</option>
+              <option value="練習試合">練習試合</option>
+              <option value="団体戦">団体戦</option>
+              <option value="その他">その他</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="field-label">大会名・メモ</span>
+            <input type="text" id="matchEvent" placeholder="例：市民大会 2回戦">
+          </label>
+          <label class="field">
+            <span class="field-label">サーフェス</span>
+            <select id="matchSurface">
+              <option value="ハード">ハード</option>
+              <option value="オムニ">オムニ</option>
+              <option value="クレー">クレー</option>
+              <option value="その他">その他</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="field-label">自分の利き手</span>
+            <select id="matchMyHand">
+              <option value="右">右</option>
+              <option value="左">左</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="field-label">相手の利き手</span>
+            <select id="matchOpponentHand">
+              <option value="右">右</option>
+              <option value="左">左</option>
+            </select>
+          </label>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary btn-lg" id="startMatchBtn">試合を開始する</button>
+        </div>
+        <p class="form-note" id="matchFormNote"></p>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">記録中の試合</h2>
+        <div id="activeMatchBox" class="active-match-box">
+          <p class="empty-note">記録中の試合はありません。左のフォームから試合を開始してください。</p>
+        </div>
+
+        <h2 class="card-title mt-32">データ管理</h2>
+        <div class="btn-row">
+          <button class="btn" id="exportBtn">JSONで書き出す</button>
+          <button class="btn" id="importBtn">JSONを読み込む</button>
+          <button class="btn btn-danger" id="clearAllBtn">全データを削除</button>
+        </div>
+        <input type="file" id="importFile" accept="application/json,.json" hidden>
+        <p class="form-note">データはこのブラウザの localStorage に自動保存されます。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 2. ショット記録 ============ -->
+  <section class="screen" id="screen-record">
+    <div class="page-head">
+      <h1 class="page-title">ショット記録</h1>
+      <p class="page-lead">「打った位置 → 着弾位置 → ショット → コース → 結果」の順に選び、1球ずつ記録します。</p>
+    </div>
+
+    <div id="recordNoMatch" class="card empty-card">
+      <p class="empty-note">記録中の試合がありません。「試合登録」画面で試合を開始してください。</p>
+      <button class="btn btn-primary" data-goto="screen-match">試合登録へ</button>
+    </div>
+
+    <div id="recordBody" class="record-body">
+
+      <div class="scoreboard card">
+        <div class="score-meta" id="scoreMeta"></div>
+        <div class="score-values">
+          <div class="score-item">
+            <span class="score-label">自分</span>
+            <span class="score-num" id="scoreMe">0</span>
+          </div>
+          <div class="score-sep">-</div>
+          <div class="score-item">
+            <span class="score-label">相手</span>
+            <span class="score-num" id="scoreOpp">0</span>
+          </div>
+          <div class="score-item score-item-sub">
+            <span class="score-label">ポイント取得率</span>
+            <span class="score-num-sm" id="scoreRate">-</span>
+          </div>
+          <div class="score-item score-item-sub">
+            <span class="score-label">現在のポイント</span>
+            <span class="score-num-sm" id="scorePointNo">#1</span>
+          </div>
+          <div class="score-item score-item-sub">
+            <span class="score-label">ラリー数</span>
+            <span class="score-num-sm" id="scoreRally">0球</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="record-grid">
+        <!-- コート -->
+        <div class="card court-card">
+          <div class="court-caption">
+            <span class="caption-strong">上：相手コート</span>（着弾位置をクリック）<br>
+            <span class="caption-strong">下：自分コート</span>（打った位置をクリック）
+          </div>
+          <div class="court" id="court">
+            <div class="court-half court-opponent">
+              <div class="half-tag">相手コート</div>
+              <div class="zone-grid" id="zoneGridOpponent"></div>
+            </div>
+            <div class="net"><span>NET</span></div>
+            <div class="court-half court-me">
+              <div class="zone-grid" id="zoneGridMe"></div>
+              <div class="half-tag half-tag-bottom">自分コート</div>
+            </div>
+          </div>
+          <div class="court-legend">
+            <span><i class="dot dot-from"></i>打った位置</span>
+            <span><i class="dot dot-to"></i>着弾位置</span>
+          </div>
+        </div>
+
+        <!-- 入力フォーム -->
+        <div class="card form-card">
+          <div class="input-block">
+            <div class="input-head"><span class="step-no">1</span>ショット種類</div>
+            <div class="chip-group" id="shotTypeGroup"></div>
+          </div>
+
+          <div class="input-block" id="serveNumBlock" hidden>
+            <div class="input-head"><span class="step-no">+</span>サーブ本数</div>
+            <div class="chip-group" id="serveNumGroup"></div>
+          </div>
+
+          <div class="input-block">
+            <div class="input-head"><span class="step-no">2</span>コース</div>
+            <div class="chip-group" id="courseGroup"></div>
+          </div>
+
+          <div class="input-block">
+            <div class="input-head"><span class="step-no">3</span>結果</div>
+            <div class="chip-group" id="resultGroup"></div>
+          </div>
+
+          <div class="selected-summary" id="selectedSummary"></div>
+
+          <div class="btn-row btn-row-record">
+            <button class="btn btn-primary btn-lg" id="recordShotBtn">この1球を記録</button>
+            <button class="btn" id="undoBtn">Undo</button>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-ghost" id="endPointBtn">ポイント終了（勝者を選ぶ）</button>
+          </div>
+          <p class="form-note" id="recordNote">結果が Winner／相手ミス／自分ミス の場合は、記録と同時にポイントが自動で終了します。</p>
+        </div>
+      </div>
+
+      <!-- ショット履歴 -->
+      <div class="card">
+        <h2 class="card-title">ショット履歴</h2>
+        <div class="history-split">
+          <div>
+            <h3 class="sub-title">記録中のポイント</h3>
+            <ul class="shot-list" id="currentShotList"></ul>
+          </div>
+          <div>
+            <h3 class="sub-title">直近の終了ポイント</h3>
+            <ul class="point-list" id="recentPointList"></ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 3. 試合結果・履歴 ============ -->
+  <section class="screen" id="screen-history">
+    <div class="page-head">
+      <h1 class="page-title">試合結果・履歴</h1>
+      <p class="page-lead">保存済みの試合一覧です。行をクリックすると1球単位の詳細を表示します。</p>
+    </div>
+
+    <div class="card">
+      <div class="table-wrap">
+        <table class="data-table" id="historyTable">
+          <thead>
+            <tr>
+              <th>日付</th><th>対戦相手</th><th>区分</th><th>サーフェス</th>
+              <th class="num">スコア</th><th class="num">ポイント取得率</th><th class="num">総ラリー数</th><th></th>
+            </tr>
+          </thead>
+          <tbody id="historyBody"></tbody>
+        </table>
+      </div>
+      <p class="empty-note" id="historyEmpty" hidden>まだ試合データがありません。</p>
+    </div>
+
+    <div class="card" id="matchDetailCard" hidden>
+      <div class="card-head-row">
+        <h2 class="card-title" id="detailTitle">試合詳細</h2>
+        <button class="btn btn-sm" id="closeDetailBtn">閉じる</button>
+      </div>
+      <div id="detailMeta" class="detail-meta"></div>
+      <div id="detailPoints" class="detail-points"></div>
+    </div>
+  </section>
+
+  <!-- ============ 4. データ分析 ============ -->
+  <section class="screen" id="screen-analysis">
+    <div class="page-head">
+      <h1 class="page-title">データ分析</h1>
+      <p class="page-lead">使用回数・成功率・結果を組み合わせて評価します。サンプル数の信頼度も併記します。</p>
+    </div>
+
+    <div class="card filter-card">
+      <div class="filter-row">
+        <label class="field field-inline">
+          <span class="field-label">対象試合</span>
+          <select id="filterMatch"><option value="all">すべての試合</option></select>
+        </label>
+        <label class="field field-inline">
+          <span class="field-label">サーフェス</span>
+          <select id="filterSurface"><option value="all">すべて</option></select>
+        </label>
+        <label class="field field-inline">
+          <span class="field-label">相手の利き手</span>
+          <select id="filterHand">
+            <option value="all">すべて</option>
+            <option value="右">右</option>
+            <option value="左">左</option>
+          </select>
+        </label>
+        <div class="filter-summary" id="filterSummary"></div>
+      </div>
+    </div>
+
+    <div id="analysisEmpty" class="card empty-card" hidden>
+      <p class="empty-note">対象データがありません。試合を記録するか、絞り込み条件を変更してください。</p>
+    </div>
+
+    <div id="analysisBody">
+
+      <!-- プレースタイル -->
+      <div class="card">
+        <h2 class="card-title">あなたのプレースタイル</h2>
+        <div id="styleAlert" class="alert" hidden></div>
+        <div class="style-grid" id="styleGrid"></div>
+        <p class="form-note" id="styleNote"></p>
+      </div>
+
+      <div class="layout-2col">
+        <!-- ヒートマップ -->
+        <div class="card">
+          <h2 class="card-title">コートヒートマップ（着弾位置）</h2>
+          <p class="card-sub">相手コートのどこへ何％打っているか</p>
+          <div class="heatmap" id="heatmapTo"></div>
+          <h3 class="sub-title mt-24">打点ヒートマップ（自分の打った位置）</h3>
+          <div class="heatmap" id="heatmapFrom"></div>
+        </div>
+
+        <!-- ラリー分析 -->
+        <div class="card">
+          <h2 class="card-title">ラリー分析</h2>
+          <p class="card-sub">ラリー長（記録した自分の打球数）別のポイント取得率</p>
+          <div id="rallyChart" class="bar-chart"></div>
+          <div class="callout" id="rallyVerdict"></div>
+        </div>
+      </div>
+
+      <!-- ゾーン別 -->
+      <div class="card">
+        <h2 class="card-title">得意コース分析（着弾ゾーン別）</h2>
+        <div class="table-wrap">
+          <table class="data-table" id="zoneTable">
+            <thead>
+              <tr>
+                <th>ゾーン</th><th class="num">使用回数</th><th class="num">使用率</th>
+                <th class="num">Winner率</th><th class="num">相手ミス率</th><th class="num">自分ミス率</th>
+                <th class="num">ポイント取得率</th><th class="num">評価スコア</th><th>信頼度</th>
+              </tr>
+            </thead>
+            <tbody id="zoneTableBody"></tbody>
+          </table>
+        </div>
+        <p class="form-note">評価スコア＝サンプル数を考慮した取得率の下限値（Wilson信頼下限）。回数が少ないほど控えめに評価されます。</p>
+      </div>
+
+      <div class="layout-2col">
+        <!-- パターン -->
+        <div class="card">
+          <h2 class="card-title">得意パターン（自分の位置 → 着弾位置）</h2>
+          <div class="table-wrap">
+            <table class="data-table" id="patternTable">
+              <thead>
+                <tr><th>パターン</th><th class="num">回数</th><th class="num">Winner率</th><th class="num">相手ミス率</th><th class="num">自分ミス率</th><th class="num">取得率</th><th class="num">評価</th></tr>
+              </thead>
+              <tbody id="patternTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- ショット別 -->
+        <div class="card">
+          <h2 class="card-title">ショット別分析</h2>
+          <div class="table-wrap">
+            <table class="data-table" id="shotTable">
+              <thead>
+                <tr><th>ショット</th><th class="num">使用回数</th><th class="num">Winner率</th><th class="num">相手ミス率</th><th class="num">自分ミス率</th><th class="num">取得率</th><th>信頼度</th></tr>
+              </thead>
+              <tbody id="shotTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="layout-2col">
+        <!-- 連続パターン -->
+        <div class="card">
+          <h2 class="card-title">得点につながる連続パターン</h2>
+          <p class="card-sub">2球〜3球の着弾コースの連なりを集計</p>
+          <div class="table-wrap">
+            <table class="data-table" id="seqTable">
+              <thead><tr><th>連続パターン</th><th class="num">出現回数</th><th class="num">ポイント取得率</th><th class="num">評価</th></tr></thead>
+              <tbody id="seqTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- サーブ -->
+        <div class="card">
+          <h2 class="card-title">サーブ分析</h2>
+          <div class="table-wrap">
+            <table class="data-table" id="serveTable">
+              <thead><tr><th>コース</th><th class="num">使用率</th><th class="num">1st成功率</th><th class="num">Winner率</th><th class="num">取得率</th></tr></thead>
+              <tbody id="serveTableBody"></tbody>
+            </table>
+          </div>
+          <h3 class="sub-title mt-24">サーブ → 次の1球</h3>
+          <div class="table-wrap">
+            <table class="data-table" id="serveNextTable">
+              <thead><tr><th>サーブコース</th><th class="num">次球あり</th><th class="num">次球でのWinner率</th><th class="num">そのポイント取得率</th></tr></thead>
+              <tbody id="serveNextTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- コース別（方向） -->
+      <div class="card">
+        <h2 class="card-title">コース方向別分析</h2>
+        <div id="courseChart" class="bar-chart"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- モーダル：ポイント勝者選択 -->
+<div class="modal-backdrop" id="pointModal" hidden>
+  <div class="modal">
+    <h2 class="modal-title">このポイントの勝者は？</h2>
+    <p class="modal-sub" id="pointModalSub"></p>
+    <div class="btn-row">
+      <button class="btn btn-primary btn-lg" data-winner="me">自分のポイント</button>
+      <button class="btn btn-lg" data-winner="opponent">相手のポイント</button>
+    </div>
+    <button class="btn btn-ghost btn-sm mt-16" id="pointModalCancel">キャンセル</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="./script.js"></script>
+</body>
+</html>
